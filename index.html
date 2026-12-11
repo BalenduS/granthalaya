@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Graha Granthalaya</title>
+<meta name="claude:search" content="A reading tracker with cover art that groups 90 non-fiction books under the nine Vedic planets, ten per graha. Tap a planet in a navagraha mandala, mark books as want to read, reading or finished, rate them and keep notes. Dark night-sky design with a planet-coloured ring for each graha; works as an installable iPhone web app. Add your own books: it finds the cover and suggests which graha each belongs under, building a personal library.">
+<meta name="theme-color" content="#15122b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Granthalaya">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, devotional, a little ceremonial — a night temple, not a dashboard.
+   IDEA: the navagraha shrine — nine planets in their temple grid, each a shelf of ten books.
+   PICTURE: the 3x3 mandala, each graha a glowing progress ring in its own colour.
+   COLOUR and TYPE: indigo night #15122b, moonlit ivory ink, saffron lamp accent; Marcellus titles, Inter body.
+   LAYOUT: phone-first single column, mandala up top, selected graha's shelf below, tab bar at the bottom. */
+:root{color-scheme:dark;--bg:#15122b;--bg2:#1e1a3a;--card:#231f43;--line:#37305e;--ink:#f3eee4;--mute:#b3abcb;--acc:#f0a23b;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+body{background:radial-gradient(120% 60% at 50% 0%,#2a2353 0%,var(--bg) 60%) fixed var(--bg)}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.1;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:10px}
+.wrap{max-width:720px;margin:0 auto;padding:calc(var(--sat) + 18px) max(4.5vw,16px) calc(var(--sab) + 96px)}
+.g{font-variant-emoji:text}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.top h1{font-size:clamp(30px,8vw,44px)}
+.top p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.tot{text-align:right;flex:none}
+.tot b{display:block;font-weight:600;font-size:30px;color:var(--acc);line-height:1}
+.tot span{font-size:13px;color:var(--mute)}
+.sdot{display:none;margin:6px 0 0 auto;width:28px;height:28px;border-radius:50%;position:relative}
+.sdot::after{content:"";position:absolute;inset:10px;border-radius:50%;background:#4fbf8a}
+.sdot[data-s=idle],.sdot[data-s=ok],.sdot[data-s=busy],.sdot[data-s=err]{display:block}
+.sdot[data-s=busy]::after{background:var(--acc);animation:pulse 1s infinite alternate}.sdot[data-s=err]::after{background:#e2403a}
+@keyframes pulse{to{opacity:.3}}
+</style>
+<header class="top">
+  <div><h1>Graha Granthalaya</h1><p>Your library, shelved by the nine grahas of your chart</p></div>
+  <div class="tot"><div id="tot"><b>0</b><span>of 90 read</span></div><button class="sdot" id="sdot" data-s="off" aria-label="Sync now"></button></div>
+</header>
+
+<main id="view"></main>
+</div>
+
+<style>
+.mandala{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border-radius:24px;background:linear-gradient(160deg,#2b2552,#1b1735);border:1px solid var(--line);box-shadow:0 20px 50px -20px #000a}
+.cell{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px 10px;border-radius:16px;background:#ffffff08;border:1px solid transparent;transition:transform .2s,background .2s}
+.cell[aria-pressed=true]{background:color-mix(in srgb,var(--c) 18%,transparent);border-color:color-mix(in srgb,var(--c) 60%,transparent)}
+.cell:active{transform:scale(.96)}
+.ring{position:relative;width:min(64px,18vw);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .g{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(20px,6vw,26px);color:var(--c)}
+.cell b{font-family:Marcellus,serif;font-weight:400;font-size:15px}
+.cell small{font-size:12px;color:var(--mute)}
+.dir{position:absolute;top:6px;left:8px;font-size:10px;color:#ffffff55;letter-spacing:.02em}
+.pl{margin:22px 0 12px;padding:18px;border-radius:20px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--c) 35%,var(--line))}
+.pl .hd{display:flex;gap:14px;align-items:center}
+.pl .big{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:color-mix(in srgb,var(--c) 25%,transparent);color:var(--c);box-shadow:0 0 30px -4px var(--c)}
+.pl h2{font-size:28px}
+.pl .sa{color:var(--mute);font-size:14px}
+.pl .pos{margin:12px 0 4px;font-size:14px;color:var(--ink)}
+.pl .th{font-size:14px;color:var(--mute);margin:0}
+.bar{height:8px;border-radius:9px;background:#ffffff14;overflow:hidden;margin-top:12px;display:flex}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:6px;flex-wrap:wrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
+.chip{min-height:36px;padding:6px 14px;border-radius:99px;background:#ffffff0d;border:1px solid var(--line);font-size:14px;color:var(--mute)}
+.chip[aria-pressed=true]{background:var(--acc);color:#2a1700;border-color:var(--acc);font-weight:600}
+.search{flex:1 1 160px;min-height:40px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:#0000002a;font-size:16px}
+</style>
+
+<style>
+.list{display:grid;gap:10px}
+.bk{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-align:left;width:100%}
+.cv{position:relative;width:62px;aspect-ratio:2/3;border-radius:3px 6px 6px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:6px 5px 5px 8px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 85%,#fff 0%),color-mix(in srgb,var(--c) 45%,#120f24));color:#fff;box-shadow:0 6px 14px -6px #000c,inset 3px 0 0 #0003}
+.cv b{font-family:Marcellus,serif;font-weight:400;font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 2px #0006}
+.cv i{font-style:normal;font-size:7px;opacity:.85;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#ddd}
+.cv::after{content:"";position:absolute;inset:0;box-shadow:inset 3px 0 0 #0003,inset -1px 0 0 #fff2;pointer-events:none}
+.cv .k{position:absolute;right:3px;bottom:3px;z-index:1;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#000a;font-size:9px;display:grid;place-items:center}
+.cv.lg{width:120px;border-radius:4px 9px 9px 4px;padding:12px 10px 10px 14px;flex:none}
+.cv.lg b{font-size:15px}.cv.lg i{font-size:10px}
+.shd{display:flex;gap:16px;align-items:flex-end;margin-top:10px}
+.cv.fill{width:100%;padding:10px 8px 8px 12px}.cv.fill b{font-size:12px}.cv.fill i{font-size:9px}
+.sb{position:absolute;left:4px;top:4px;z-index:1;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:600;background:#f0a23b;color:#2a1700}.sb.done{background:#4fbf8a;color:#062517}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px 12px}
+.tile{display:grid;gap:6px;text-align:left;align-content:start}
+.tile .tt{font-size:13.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile small{font-size:12px;color:var(--mute)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--c)}
+.srow{display:flex;gap:8px}.srow input{flex:1}
+.res{display:grid;gap:8px}
+.res>button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:8px;border-radius:12px;background:#ffffff08;border:1px solid var(--line)}
+.res>button[aria-pressed=true]{border-color:var(--acc);background:#f0a23b14}
+.res .cv{width:44px;padding:3px}.res .cv b{font-size:6px}.res .cv i,.res .cv .k{display:none}
+.res b{display:block;font-weight:600;font-size:15px;line-height:1.3}.res small{color:var(--mute);font-size:13px}
+.gch{display:flex;flex-wrap:wrap;gap:6px}
+.gch button{min-height:40px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#ffffff08;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+.gch button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,transparent);border-color:var(--c);font-weight:600}
+.gch em{font-style:normal;font-size:11px;color:var(--acc)}
+.bk h3{font-size:17px;line-height:1.25}
+.bk .au{font-size:13px;color:var(--mute);margin-top:2px}
+.bk .why{font-size:13.5px;color:#d9d2ea;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bk .meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.st{min-height:32px;padding:4px 11px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;border:1px solid var(--line);color:var(--mute);background:#ffffff08}
+.st.reading{background:#f0a23b26;border-color:#f0a23b;color:#ffd08a}
+.st.done{background:#4fbf8a26;border-color:#4fbf8a;color:#9fe6c3}
+.stars{font-size:12px;color:var(--acc);letter-spacing:1px;white-space:nowrap}
+.bk.done h3{color:#cfe9dc}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:16px}
+.sec{margin:26px 0 10px;font-size:22px}
+.rows{display:grid;gap:10px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.row{display:grid;grid-template-columns:28px 92px minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:14px}
+.row .num{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{padding:14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.kpi b{display:block;font-weight:600;font-size:clamp(26px,7vw,34px);line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+</style>
+
+<style>
+.form{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+label{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0000002e;font-size:16px}
+textarea{min-height:96px;resize:vertical}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;background:var(--acc);color:#2a1700;font-weight:600}
+.btn.ghost{background:#ffffff10;color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:#d1342f;color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute);margin:0}
+.ok{font-size:13px;color:#9fe6c3;min-height:1em}
+</style>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 10px calc(var(--sab) + 8px);background:#15122be6;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+.tabs button{flex:1;max-width:130px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;color:var(--mute);font-size:12px}
+.tabs button .g{font-size:20px;line-height:1}
+.tabs button[aria-current=page]{color:var(--acc);background:#f0a23b14}
+</style>
+<nav class="tabs" id="tabs">
+  <button data-v="grahas"><span class="g">✷</span>Grahas</button>
+  <button data-v="library"><span class="g">▤</span>Library</button>
+  <button data-v="shelf"><span class="g">❖</span>My shelf</button>
+  <button data-v="more"><span class="g">✚</span>Add book</button>
+</nav>
+
+<style>
+.scrim{position:fixed;inset:0;z-index:9;background:#05030fb0;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;max-width:720px;margin:0 auto;max-height:88vh;overflow-y:auto;padding:10px 20px calc(var(--sab) + 24px);border-radius:24px 24px 0 0;background:#211c40;border-top:1px solid var(--line);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.grab{width:42px;height:5px;border-radius:9px;background:#ffffff30;margin:0 auto 14px}
+.sheet h2{font-size:26px}
+.sheet .au{color:var(--mute);margin:4px 0 10px}
+.tag{display:inline-flex;gap:6px;align-items:center;font-size:13px;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:#0000003a;margin:16px 0}
+.seg button{min-height:44px;border-radius:10px;font-size:14px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#2a1700;font-weight:600}
+.rate{display:flex;gap:4px}
+.rate button{width:44px;height:44px;font-size:26px;color:#ffffff30}
+.rate button.on{color:var(--acc)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.why2{font-size:15px;color:#e4ddf2;margin:12px 0 0}
+</style>
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"></section>
+
+<script>
+{
+const P=[
+{id:'sun',n:'Sun',sa:'Surya',g:'☉',c:'#ef6a2e',pos:'Taurus · 3rd house',th:'Soul, authority and the courage to express yourself',b:[
+['The Story of My Experiments with Truth','M. K. Gandhi','Self-mastery becoming public authority — the Sun’s lesson in truth.'],
+['Wings of Fire','A. P. J. Abdul Kalam','A sunlit life: humble roots, steady rise, service to the nation.'],
+['Long Walk to Freedom','Nelson Mandela','Dignity that no prison could dim.'],
+['The Autobiography of Benjamin Franklin','Benjamin Franklin','Building a self, virtue by virtue — 3rd-house effort.'],
+['Steve Jobs','Walter Isaacson','Vision and ego at full blaze, shadows included.'],
+['Team of Rivals','Doris Kearns Goodwin','Lincoln’s authority that made room for others.'],
+['The Hero with a Thousand Faces','Joseph Campbell','The solar journey every myth retells.'],
+['Leaders Eat Last','Simon Sinek','Leadership as warmth given, not taken.'],
+['Extreme Ownership','Jocko Willink & Leif Babin','The Sun takes full responsibility for outcomes.'],
+['Self-Reliance','Ralph Waldo Emerson','The classic essay on trusting your own light.']]},
+{id:'moon',n:'Moon',sa:'Chandra',g:'☽',c:'#b9c8de',pos:'Capricorn · 11th house',th:'Mind, feeling and inner steadiness',b:[
+['Meditations','Marcus Aurelius','Reads like a Capricorn Moon’s private journal.'],
+['Letters from a Stoic','Seneca','Calm counsel for a mind that carries a lot.'],
+['Man’s Search for Meaning','Viktor E. Frankl','Choosing your inner response when nothing else is in your hands.'],
+['The Untethered Soul','Michael A. Singer','Watching the mind instead of being the mind.'],
+['The Power of Now','Eckhart Tolle','Bringing a restless Moon into the present.'],
+['Emotional Intelligence','Daniel Goleman','Feeling as a skill you can grow, not just weather.'],
+['Stillness Is the Key','Ryan Holiday','Quiet as a practice for an ambitious mind.'],
+['Gitanjali','Rabindranath Tagore','Song-offerings that soften and steady the heart.'],
+['The Art of Happiness','The Dalai Lama & Howard C. Cutler','Training the mind toward contentment.'],
+['Ikigai','Héctor García & Francesc Miralles','A calm, purposeful daily rhythm — the 11th house of gains.']]},
+{id:'mars',n:'Mars',sa:'Mangala',g:'♂',c:'#e2403a',pos:'Cancer · 5th house · debilitated, with Jupiter',th:'Energy, courage and discipline',b:[
+['The War of Art','Steven Pressfield','Fighting Resistance — Mars aimed at creative work.'],
+['Can’t Hurt Me','David Goggins','Raw willpower for days the fire burns low.'],
+['The Art of War','Sun Tzu','Strategy over force — the right counsel for a debilitated Mars.'],
+['The Book of Five Rings','Miyamoto Musashi','The warrior’s way as everyday discipline.'],
+['Endurance','Alfred Lansing','Shackleton’s true story of courage on the ice.'],
+['The Obstacle Is the Way','Ryan Holiday','Turning blocks into fuel.'],
+['Discipline Is Destiny','Ryan Holiday','Self-command, the mature form of Mars.'],
+['Atomic Habits','James Clear','Energy made systematic through small repeated actions.'],
+['Enter the Kettlebell!','Pavel Tsatsouline','Strength practice for the body Mars rules.'],
+['Born to Run','Christopher McDougall','The plain joy of physical endurance.']]},
+{id:'mercury',n:'Mercury',sa:'Budha',g:'☿',c:'#3fb370',pos:'Lord of the 4th and 7th houses',th:'Intellect, craft and communication',b:[
+['Thinking, Fast and Slow','Daniel Kahneman','How the mind actually decides.'],
+['Inspired','Marty Cagan','The product manager’s craft — Mercury’s trade.'],
+['The Mom Test','Rob Fitzpatrick','Asking questions that get honest answers.'],
+['On Writing Well','William Zinsser','Clear words, clear thinking.'],
+['Made to Stick','Chip Heath & Dan Heath','Why some ideas survive and others vanish.'],
+['Poor Charlie’s Almanack','Charles T. Munger','A latticework of mental models.'],
+['How to Read a Book','Mortimer J. Adler & Charles Van Doren','The meta-skill for an avid reader.'],
+['The Pragmatic Programmer','David Thomas & Andrew Hunt','Craftsmanship for a builder of many apps.'],
+['Range','David Epstein','Why generalists thrive — Mercury’s versatility.'],
+['Gödel, Escher, Bach','Douglas R. Hofstadter','Logic, art and music braided into one long game.']]},
+{id:'jupiter',n:'Jupiter',sa:'Guru',g:'♃',c:'#f2b51c',pos:'Cancer · 5th house · exalted, lord of the ascendant',th:'Wisdom, dharma and the teacher',b:[
+['The Bhagavad Gita','Eknath Easwaran (tr.)','The Guru’s own counsel — one to return to for life.'],
+['Autobiography of a Yogi','Paramahansa Yogananda','The classic for a Pisces ascendant.'],
+['The Upanishads','Eknath Easwaran (tr.)','The root wisdom the Gita blossoms from.'],
+['The Gospel of Sri Ramakrishna','Mahendranath Gupta (‘M’)','A saint’s living conversations on God.'],
+['Living with the Himalayan Masters','Swami Rama','Teachers and lessons from a life of sadhana.'],
+['Karma Yoga','Swami Vivekananda','Work as worship, for a working life.'],
+['Talks with Sri Ramana Maharshi','Sri Ramana Maharshi','Direct, gentle answers from a sage.'],
+['The Yoga Sutras of Patanjali','Sri Swami Satchidananda (tr.)','The Guru’s map of the mind and its stilling.'],
+['Be Here Now','Ram Dass','A Western seeker’s turn toward an Indian guru.'],
+['The Holy Science','Swami Sri Yukteswar','By Yogananda’s own guru — the next step after his Autobiography.']]},
+{id:'venus',n:'Venus',sa:'Shukra',g:'♀',c:'#f08fc0',pos:'Cancer · 5th house',th:'Beauty, art, devotion and love',b:[
+['The Creative Act','Rick Rubin','Making things as a way of being.'],
+['Soundarya Lahari','Adi Shankaracharya','The Devi’s beauty in verse — Venus as bhakti.'],
+['Wabi-Sabi for Artists, Designers, Poets & Philosophers','Leonard Koren','Beauty in the imperfect and the simple.'],
+['The Art of Loving','Erich Fromm','Love as a practice and a discipline.'],
+['The Design of Everyday Things','Don Norman','Beauty that works — for an app builder.'],
+['Refactoring UI','Adam Wathan & Steve Schoger','Practical taste for your own interfaces.'],
+['Steal Like an Artist','Austin Kleon','Creativity as an everyday habit.'],
+['Big Magic','Elizabeth Gilbert','Creative living beyond fear.'],
+['All About Love','bell hooks','What love asks of us, plainly said.'],
+['Ways of Seeing','John Berger','Learning to really look at art and images.']]},
+{id:'saturn',n:'Saturn',sa:'Shani',g:'♄',c:'#5b7cf0',pos:'Capricorn · 11th house · own sign, with the Moon',th:'Time, endurance and results earned slowly',b:[
+['Deep Work','Cal Newport','Saturn’s gift: long, focused effort.'],
+['Four Thousand Weeks','Oliver Burkeman','Making peace with finite time.'],
+['Essentialism','Greg McKeown','Doing less, better.'],
+['Mastery','Robert Greene','The long apprenticeship behind every master.'],
+['The Psychology of Money','Morgan Housel','Patience and humility with wealth — 11th-house gains.'],
+['The Compound Effect','Darren Hardy','Small consistent acts, big slow results.'],
+['Antifragile','Nassim Nicholas Taleb','Growing stronger from stress.'],
+['Slow Productivity','Cal Newport','Fewer things, a natural pace, high quality.'],
+['Grit','Angela Duckworth','Passion plus perseverance — Saturn’s formula.'],
+['Peak','Anders Ericsson & Robert Pool','The science of deliberate, patient practice.']]},
+{id:'rahu',n:'Rahu',sa:'Rahu',g:'☊',c:'#9d8fc4',pos:'Sagittarius · 10th house · mahadasha until 2028',th:'Ambition, technology and the new frontier',b:[
+['Co-Intelligence','Ethan Mollick','Working and thinking alongside AI.'],
+['The Innovators','Walter Isaacson','The outsiders who built the digital age.'],
+['Zero to One','Peter Thiel','Contrarian thinking about building something new.'],
+['The Hard Thing About Hard Things','Ben Horowitz','Leading when nothing goes to plan.'],
+['Genius Makers','Cade Metz','The people behind the AI race.'],
+['The Coming Wave','Mustafa Suleyman','The power and risk of the technology surge.'],
+['Empire of AI','Karen Hao','A critical look inside the AI industry.'],
+['Shoe Dog','Phil Knight','Obsession that built a global brand.'],
+['Sapiens','Yuval Noah Harari','The big story of human ambition.'],
+['Chip War','Chris Miller','The global fight over the technology everything runs on.']]},
+{id:'ketu',n:'Ketu',sa:'Ketu',g:'☋',c:'#c98a52',pos:'Gemini · 4th house',th:'Detachment, insight and liberation',b:[
+['I Am That','Nisargadatta Maharaj','A page a night, slowly.'],
+['Who Am I?','Sri Ramana Maharshi','The one question that dissolves the rest.'],
+['Vivekachudamani','Adi Shankaracharya','The crest-jewel of discrimination.'],
+['The Heart of Awareness (Ashtavakra Gita)','Thomas Byrom (tr.)','Non-duality in brief, luminous verse.'],
+['Tao Te Ching','Lao Tzu','The wisdom of letting go.'],
+['Zen Mind, Beginner’s Mind','Shunryu Suzuki','Freshness without accumulation.'],
+['Freedom from the Known','J. Krishnamurti','Seeing past the thinking mind — Ketu in Gemini.'],
+['The Book','Alan Watts','On the taboo against knowing who you are.'],
+['The Snow Leopard','Peter Matthiessen','A Himalayan pilgrimage into emptiness.'],
+['Walden','Henry David Thoreau','Simple living, inward richness.']]}
+];
+const GRID=[['ketu','NW'],['jupiter','N'],['mercury','NE'],['saturn','W'],['sun','Centre'],['venus','E'],['rahu','SW'],['mars','S'],['moon','SE']];
+const PM=Object.fromEntries(P.map(p=>[p.id,p]));
+const KEY='graha-granthalaya-v1';
+const blank=()=>({b:{},c:[],sel:'jupiter'});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
+S.b=S.b||{};S.c=S.c||[];if(!PM[S.sel])S.sel='jupiter';
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{persist();if(S.lib)schedPush()};
+/* ---- Supabase sync (ramani-meds project, gg_* tables, gated by private library key) ---- */
+const SB='https://ndmkdkvtpbbsiawnuwuv.supabase.co/rest/v1/',PK='sb_publishable_Lu-_StyBdRFy0Jd5VCmPdw_fiKeeX8m';
+S.sy=S.sy||{b:{},p:{}};let sync={st:S.lib?'idle':'off',at:S.syncAt||'',err:''},pushT=null,busy=false;
+const np=r=>JSON.stringify({s:r.s||'want',r:r.r||0,n:r.n||'',st:r.st||'',e:r.e||''});
+const nb=c=>JSON.stringify({p:c.p,t:c.t,a:c.a||'',w:c.w||'',cv:c.cv||'',subj:c.subj||'',add:c.add||''});
+async function api(path,opt){opt=opt||{};const r=await fetch(SB+path,{method:opt.method||'GET',body:opt.body,headers:Object.assign({apikey:PK,'x-lib-key':S.lib,'Content-Type':'application/json'},opt.headers||{})});
+if(!r.ok)throw new Error('HTTP '+r.status);return (opt.method||'GET')==='GET'?r.json():null}
+const inList=ids=>'in.('+ids.map(i=>'"'+String(i).replace(/["\\]/g,'')+'"').join(',')+')';
+function schedPush(){clearTimeout(pushT);pushT=setTimeout(()=>syncNow(false),900)}
+async function push(){const L=S.lib,ub=[],up=[],db=[],dp=[];
+S.c.forEach(c=>{if(S.sy.b[c.id]!==nb(c))ub.push({lib:L,id:c.id,graha:c.p,title:c.t,author:c.a||'',why:c.w||'',cover_url:c.cv||'',subjects:c.subj||'',added:c.add||today()})});
+Object.entries(S.b).forEach(([id,r])=>{if(S.sy.p[id]!==np(r))up.push({lib:L,book_id:id,status:r.s||'want',rating:r.r||0,notes:r.n||'',started:r.st||null,finished:r.e||null})});
+Object.keys(S.sy.b).forEach(id=>{if(!S.c.some(c=>c.id===id))db.push(id)});
+Object.keys(S.sy.p).forEach(id=>{if(!S.b[id])dp.push(id)});
+const H={Prefer:'resolution=merge-duplicates,return=minimal'};
+if(ub.length)await api('gg_books',{method:'POST',body:JSON.stringify(ub),headers:H});
+if(up.length)await api('gg_progress',{method:'POST',body:JSON.stringify(up),headers:H});
+if(db.length)await api('gg_books?id='+encodeURIComponent(inList(db)),{method:'DELETE'});
+if(dp.length)await api('gg_progress?book_id='+encodeURIComponent(inList(dp)),{method:'DELETE'});
+S.c.forEach(c=>S.sy.b[c.id]=nb(c));db.forEach(id=>delete S.sy.b[id]);
+Object.entries(S.b).forEach(([id,r])=>S.sy.p[id]=np(r));dp.forEach(id=>delete S.sy.p[id]);
+return ub.length+up.length+db.length+dp.length}
+async function pull(){const [rb,rp]=await Promise.all([api('gg_books?select=*'),api('gg_progress?select=*')]);let ch=0;
+const remB=new Map(rb.map(x=>[x.id,{id:x.id,p:x.graha,t:x.title,a:x.author,w:x.why,cv:x.cover_url,subj:x.subjects,add:x.added||''}]));
+const keep=[];S.c.forEach(c=>{const dirty=S.sy.b[c.id]!==nb(c),rem=remB.get(c.id);
+ if(rem){if(dirty){keep.push(c)}else{keep.push(rem);if(nb(rem)!==nb(c))ch++;S.sy.b[c.id]=nb(rem)}remB.delete(c.id)}
+ else if(dirty||!(c.id in S.sy.b))keep.push(c);else{delete S.sy.b[c.id];ch++}});
+remB.forEach(r=>{keep.push(r);S.sy.b[r.id]=nb(r);ch++});S.c=keep;
+const remP=new Map(rp.map(x=>[x.book_id,{s:x.status,r:x.rating,n:x.notes,st:x.started||'',e:x.finished||''}]));
+Object.keys(S.b).forEach(id=>{const r=S.b[id],dirty=S.sy.p[id]!==np(r),rem=remP.get(id);
+ if(rem){if(!dirty){if(np(rem)!==np(r))ch++;S.b[id]=rem;S.sy.p[id]=np(rem)}remP.delete(id)}
+ else if(!dirty&&(id in S.sy.p)){delete S.b[id];delete S.sy.p[id];ch++}});
+remP.forEach((r,id)=>{S.b[id]=r;S.sy.p[id]=np(r);ch++});return ch}
+async function syncNow(full){if(!S.lib||busy)return;busy=true;sync.st='busy';paintSync();
+try{let ch=0;if(full)ch=await pull();await push();S.syncAt=new Date().toISOString();sync={st:'ok',at:S.syncAt,err:''};persist();if(ch&&!openId)render()}
+catch(e){sync.st='err';sync.err=navigator.onLine===false?'You’re offline — changes will sync when you’re back online.':'Couldn’t reach the library just now. Your changes are saved here and will sync later.'}
+busy=false;paintSync()}
+const ago=iso=>{if(!iso)return'never';const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(iso).toLocaleDateString()};
+const syncLine=()=>!S.lib?'Not linked. This device keeps its own copy.':sync.st==='busy'?'Syncing…':sync.st==='err'?sync.err:'Synced '+ago(sync.at)+'.';
+function paintSync(){const n=document.getElementById('syl');if(n)n.textContent=syncLine();const d=document.getElementById('sdot');if(d)d.dataset.s=S.lib?sync.st:'off'}
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const G=s=>s+'︎';
+const LBL={want:'Want to read',reading:'Reading',done:'Finished'};
+const VIEWS=['grahas','library','shelf','more'];
+let view=(location.hash||'').slice(1);if(!VIEWS.includes(view))view='grahas';
+let filt='all',q='',openId=null,msg='';
+let libF='all',libG='',lq='';
+let addQ='',addRes=null,addSel=null,addT='',addA='',addW='',addG='',addPicked=false,addSt='reading';
+
+const all=()=>{const out=[];P.forEach(p=>{p.b.forEach((x,i)=>out.push({id:p.id+'-'+i,p:p.id,t:x[0],a:x[1],w:x[2],k:i+1}))});S.c.forEach((x,i)=>{if(PM[x.p])out.push({id:x.id,p:x.p,t:x.t,a:x.a,w:x.w,k:'+',own:1,cv:x.cv||'',add:x.add||''})});return out};
+const rec=id=>S.b[id]||{};
+const st=id=>rec(id).s||'want';
+const cover=(b,lg)=>`<span class="cv${lg===1?' lg':lg===2?' fill':''}" style="--c:${PM[b.p].c}"><b>${esc(b.t)}</b><i>${esc(b.a)}</i>${b.own?(b.cv?`<img src="${esc(b.cv)}" alt="Cover of ${esc(b.t)}" loading="lazy" decoding="async">`:''):`<img src="covers/${esc(b.id)}.jpg" alt="Cover of ${esc(b.t)}" loading="lazy" decoding="async">`}${lg?'':`<span class="k">${b.k}</span>`}${lg===2&&st(b.id)!=='want'?`<span class="sb ${st(b.id)}">${st(b.id)==='done'?'Read':'Reading'}</span>`:''}</span>`;
+const stars=r=>r?G('★').repeat(r)+'<span style="opacity:.3">'+G('★').repeat(5-r)+'</span>':'';
+const counts=pid=>{const bs=all().filter(b=>!pid||b.p===pid);return{n:bs.length,done:bs.filter(b=>st(b.id)==='done').length,rd:bs.filter(b=>st(b.id)==='reading').length}};
+
+const ring=(p,c)=>{const r=26,L=2*Math.PI*r,d=c.n?c.done/c.n:0,rd=c.n?c.rd/c.n:0;
+return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#ffffff14" stroke-width="5"/>
+${d+rd>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="${p.c}" stroke-opacity=".35" stroke-width="5" stroke-dasharray="${(d+rd)*L} ${L}" stroke-linecap="round"/>`:''}
+${d>0?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="${p.c}" stroke-width="5" stroke-dasharray="${d*L} ${L}" stroke-linecap="round" style="filter:drop-shadow(0 0 4px ${p.c})"/>`:''}</svg>`};
+
+const card=b=>{const p=PM[b.p],s=st(b.id),r=rec(b.id).r||0;
+return `<div class="bk ${s}" style="--c:${p.c}" role="button" tabindex="0" data-open="${esc(b.id)}">
+${cover(b)}
+<div><h3>${esc(b.t)}</h3><div class="au">${esc(b.a)}</div>${b.w?`<div class="why">${esc(b.w)}</div>`:''}</div>
+<div class="meta"><button class="st ${s}" data-cycle="${esc(b.id)}" aria-label="Status: ${LBL[s]}. Tap to change">${LBL[s]}</button><span class="stars">${stars(r)}</span></div></div>`};
+
+function vGrahas(){const p=PM[S.sel],c=counts(p.id);
+let bs=all().filter(b=>b.p===p.id);
+if(filt!=='all')bs=bs.filter(b=>st(b.id)===filt);
+if(q){const t=q.toLowerCase();bs=bs.filter(b=>(b.t+' '+b.a).toLowerCase().includes(t))}
+return `<div class="mandala" role="group" aria-label="Navagraha">${GRID.map(([id,dir])=>{const g=PM[id],k=counts(id);
+return `<button class="cell" style="--c:${g.c}" data-sel="${id}" aria-pressed="${id===S.sel}"><span class="dir">${dir}</span>
+<span class="ring">${ring(g,k)}<span class="g">${G(g.g)}</span></span><b>${g.n}</b><small>${k.done}/${k.n}${k.rd?' · '+k.rd+' on':''}</small></button>`}).join('')}</div>
+<section class="pl" style="--c:${p.c}"><div class="hd"><span class="big g">${G(p.g)}</span><div><h2>${p.n}</h2><div class="sa">${p.sa}</div></div></div>
+<p class="pos">${esc(p.pos)}</p><p class="th">${esc(p.th)}</p>
+<div class="bar"><i style="width:${c.n?c.done/c.n*100:0}%;background:${p.c}"></i><i style="width:${c.n?c.rd/c.n*100:0}%;background:${p.c};opacity:.4"></i></div>
+<div class="legend"><span>${c.done} finished</span><span>${c.rd} reading</span><span>${c.n-c.done-c.rd} waiting</span></div></section>
+<div class="tools">${['all','want','reading','done'].map(f=>`<button class="chip" data-f="${f}" aria-pressed="${filt===f}">${f==='all'?'All':LBL[f]}</button>`).join('')}
+<input class="search" id="q" type="search" placeholder="Search ${p.n} books" value="${esc(q)}" aria-label="Search books"></div>
+<div class="list">${bs.length?bs.map(card).join(''):`<div class="empty">No ${filt==='all'?'':LBL[filt].toLowerCase()+' '}books here yet.</div>`}</div>`}
+
+function vShelf(){const A=all(),c=counts(),rd=A.filter(b=>st(b.id)==='reading'),dn=A.filter(b=>st(b.id)==='done').sort((x,y)=>(rec(y.id).e||'').localeCompare(rec(x.id).e||''));
+const rs=dn.map(b=>rec(b.id).r).filter(Boolean),avg=rs.length?(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1):'–';
+return `<div class="kpis"><div class="kpi"><b style="color:#9fe6c3">${c.done}</b><span>finished</span></div><div class="kpi"><b style="color:var(--acc)">${c.rd}</b><span>reading now</span></div><div class="kpi"><b>${avg}</b><span>average rating</span></div></div>
+<h2 class="sec">Reading now</h2><div class="list">${rd.length?rd.map(card).join(''):'<div class="empty">Nothing in progress. Pick a graha and mark a book as Reading.</div>'}</div>
+<h2 class="sec">By graha</h2><div class="rows">${P.map(p=>{const k=counts(p.id);return `<div class="row"><span class="g" style="color:${p.c};font-size:20px;text-align:center">${G(p.g)}</span><span>${p.n}</span>
+<div class="bar" style="margin:0"><i style="width:${k.n?k.done/k.n*100:0}%;background:${p.c}"></i><i style="width:${k.n?k.rd/k.n*100:0}%;background:${p.c};opacity:.4"></i></div><span class="num">${k.done}/${k.n}</span></div>`}).join('')}</div>
+<h2 class="sec">Finished</h2><div class="list">${dn.length?dn.map(card).join(''):'<div class="empty">Finished books land here, newest first.</div>'}</div>`}
+
+const KW={
+sun:['leadership','leader','leaders','biography','autobiography','memoir','memoirs','president','king','kings','politics','political','statesman','statesmen','government','nation','father','confidence','ego','power','ownership','hero','authority','fame'],
+moon:['emotion','emotions','emotional','feelings','mind','mental health','psychology','happiness','mindfulness','anxiety','stoicism','stoic','stoics','calm','mother','motherhood','family','nurture','self-help','wellbeing','well-being','healing','grief','depression','poetry','poems','sleep','compassion'],
+mars:['fitness','exercise','strength','kettlebell','workout','training','running','sports','athletes','athletics','war','military','warfare','battle','courage','discipline','habit','habits','willpower','adventure','survival','endurance','martial arts','samurai','engineering','conflict','competition','mountaineering'],
+mercury:['writing','communication','language','rhetoric','persuasion','marketing','business','management','product management','product','products','customers','programming','software','coding','computer science','mathematics','math','logic','statistics','data','analytics','learning','education','reading','thinking','decision making','negotiation','sales','economics','journalism','strategy','consulting','memory'],
+jupiter:['religion','spirituality','spiritual','hinduism','hindu','vedanta','yoga','philosophy','scripture','gita','upanishads','guru','ethics','dharma','god','devotion','bhakti','saints','saint','theology','christianity','islam','law','teaching','teacher','wisdom','sanskrit','mythology','ramayana','mahabharata','vedas','puranas','temple'],
+venus:['art','arts','design','music','love','romance','relationships','marriage','beauty','aesthetics','fashion','creativity','creative','painting','photography','dance','film','cinema','cooking','food','user interface','ux','typography','architecture','luxury','pleasure','sexuality','women'],
+saturn:['time management','productivity','focus','money','finance','personal finance','investing','investment','investments','wealth','patience','minimalism','aging','old age','death','mortality','work','labor','career','history','perseverance','grit','persistence','deliberate practice','expertise','mastery','retirement','stock market','routine','justice'],
+rahu:['technology','artificial intelligence','ai','machine learning','internet','startups','startup','entrepreneurship','entrepreneurs','innovation','silicon valley','future','futurism','venture capital','social media','media','globalization','crypto','cryptocurrency','blockchain','semiconductors','space','disruption','ambition','computers','robots','robotics','big tech','china'],
+ketu:['zen','buddhism','buddhist','advaita','non-duality','nonduality','liberation','moksha','enlightenment','consciousness','self-realization','mysticism','mystic','meditation','solitude','taoism','tao','emptiness','detachment','renunciation','astrology','occult','past lives','reincarnation','ramana','nisargadatta','krishnamurti','silence','monk','monks']};
+const KRE=Object.fromEntries(Object.entries(KW).map(([g,ws])=>[g,ws.map(w=>[w,new RegExp('(^|[^a-z])'+w.replace(/[-]/g,'\\-')+'($|[^a-z])')])]));
+const classify=txt=>{const t=String(txt||'').toLowerCase().replace(/\bart of\b/g,' ');return Object.entries(KRE).map(([g,rs])=>{const h=rs.filter(([,r])=>r.test(t)).map(([w])=>w);return{g,n:h.length,h}}).sort((a,b)=>b.n-a.n)};
+const sugg=()=>classify(addT+' '+addA+' '+(addSel?addSel.subj:'')).filter(x=>x.n>0).slice(0,3);
+const reason=()=>{const s=sugg().find(x=>x.g===addG);return s?'Matched '+s.h.slice(0,4).join(', '):''};
+function autoG(){if(addPicked)return;const s=sugg();addG=s.length?s[0].g:''}
+const gchips=()=>{const s=sugg(),top=s.map(x=>x.g);
+return `<div class="gch">${P.map(p=>`<button type="button" data-g="${p.id}" style="--c:${p.c}" aria-pressed="${addG===p.id}"><span class="g" style="color:${p.c}">${G(p.g)}</span>${p.n}${top[0]===p.id?' <em>best fit</em>':top.includes(p.id)?' <em>fits</em>':''}</button>`).join('')}</div>
+<p class="note" id="grs">${addG?(reason()?esc(PM[addG].n+' · '+reason()):esc(PM[addG].n+' · your choice')):(addT?'No clear match yet. Pick the graha it belongs to.':'Type a title and a graha will be suggested.')}</p>`};
+
+function vLib(){let bs=all();const own=bs.filter(b=>b.own).length;
+if(libF==='own')bs=bs.filter(b=>b.own);if(libF==='reading'||libF==='done')bs=bs.filter(b=>st(b.id)===libF);
+if(libG)bs=bs.filter(b=>b.p===libG);
+if(lq){const t=lq.toLowerCase();bs=bs.filter(b=>(b.t+' '+b.a).toLowerCase().includes(t))}
+bs.sort((x,y)=>(y.own?1:0)-(x.own?1:0)||(y.add||'').localeCompare(x.add||''));
+return `<div class="kpis"><div class="kpi"><b>${all().length}</b><span>books in library</span></div><div class="kpi"><b style="color:var(--acc)">${own}</b><span>added by you</span></div><div class="kpi"><b style="color:#9fe6c3">${counts().done}</b><span>read</span></div></div>
+<div class="tools" style="margin-top:16px">${[['all','All'],['own','Added by me'],['reading','Reading'],['done','Finished']].map(([f,l])=>`<button class="chip" data-lf="${f}" aria-pressed="${libF===f}">${l}</button>`).join('')}
+<select class="search" id="lg" aria-label="Graha" style="flex:0 1 150px"><option value="">All grahas</option>${P.map(p=>`<option value="${p.id}"${libG===p.id?' selected':''}>${p.n}</option>`).join('')}</select>
+<input class="search" id="lq" type="search" placeholder="Search your library" value="${esc(lq)}" aria-label="Search library"></div>
+${bs.length?`<div class="lib">${bs.map(b=>`<button class="tile" data-open="${esc(b.id)}" style="--c:${PM[b.p].c}">${cover(b,2)}<span class="tt">${esc(b.t)}</span><small><span class="dot"></span>${PM[b.p].n}${b.own?' · yours':''}</small></button>`).join('')}</div>`:`<div class="empty">${libF==='own'?'Books you add will appear here. Tap Add book to start.':'No books match.'}</div>`}`}
+
+function vMore(){const data=JSON.stringify({b:S.b,c:S.c});
+const res=addRes==='loading'?'<p class="note">Searching…</p>':addRes==='err'?'<p class="note">Couldn’t reach the book search right now. Type the title and author below instead.</p>':Array.isArray(addRes)?(addRes.length?`<div class="res">${addRes.map((r,i)=>`<button type="button" data-res="${i}" aria-pressed="${addSel===r}">${cover({p:addG||'jupiter',t:r.t,a:r.a,own:1,cv:r.cv,k:''},3)}<span><b>${esc(r.t)}</b><small>${esc(r.a)}${r.y?' · '+r.y:''}</small></span></button>`).join('')}</div>`:'<p class="note">Nothing found. Add it by hand below.</p>'):'';
+return `<h2 class="sec" style="margin-top:0">Add a book</h2>
+<div class="form"><label>Find it<div class="srow"><input id="sq" type="search" placeholder="Title or author" value="${esc(addQ)}" autocomplete="off" enterkeyhint="search"><button class="btn" id="sb" type="button">Search</button></div></label>${res}</div>
+<form class="form" id="add" style="margin-top:12px">${addSel?`<div class="shd" style="margin:0">${cover({p:addG||'jupiter',t:addT,a:addA,own:1,cv:addSel.cv,k:''},1)}<div><h2 style="font-size:22px">${esc(addT)}</h2><div class="au">${esc(addA)}</div></div></div>`:''}
+<label>Title<input id="at" required autocomplete="off" value="${esc(addT)}"></label><label>Author<input id="aa" autocomplete="off" value="${esc(addA)}"></label>
+<label>Graha</label><div id="gbox">${gchips()}</div>
+<label>Status</label><div class="seg" style="margin:0">${['want','reading','done'].map(k=>`<button type="button" data-as="${k}" aria-pressed="${addSt===k}">${LBL[k]}</button>`).join('')}</div>
+<label>Why it belongs here (optional)<input id="aw" autocomplete="off" value="${esc(addW)}" placeholder="Your own note"></label>
+<div class="btns"><button class="btn" type="submit">Add to library</button>${addT||addSel?'<button class="btn ghost" type="button" id="ac">Clear</button>':''}</div><p class="ok">${esc(msg)}</p></form>
+<h2 class="sec">Sync</h2><div class="form"><p class="note" id="syl">${esc(syncLine())}</p>
+${S.lib?`<div class="btns"><button class="btn ghost" id="syn" type="button">Sync now</button><button class="btn ghost" id="sunl" type="button">Unlink this device</button></div>`:`<label>Library key<input id="lk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gg-…"></label><div class="btns"><button class="btn" id="slk" type="button">Link library</button></div><p class="note">Use the same key on your iPhone and Mac. Books added from chat with Claude appear here when you open the app.</p>`}</div>
+<h2 class="sec">Backup</h2><div class="form"><p class="note">Your library lives on this device. Copy this text somewhere safe (Notes works) to keep a backup or move it to another phone.</p>
+<textarea id="bk" readonly>${esc(data)}</textarea><div class="btns"><button class="btn ghost" id="cp" type="button">Copy backup</button></div>
+<label>Restore from a backup<textarea id="rs" placeholder="Paste a backup here"></textarea></label>
+<div class="btns"><button class="btn ghost" id="rsb" type="button">Restore</button><button class="btn ghost" id="rst" type="button">Clear all progress</button></div><p class="ok" id="m2"></p></div>
+<h2 class="sec">Install on iPhone</h2><div class="form"><p class="note">Open this page in Safari, tap Share, then <b>Add to Home Screen</b>. It opens full-screen like an app and keeps working offline.</p></div>`}
+
+async function bookSearch(){addQ=(document.getElementById('sq')||{}).value||addQ;if(!addQ.trim())return;addRes='loading';render();
+try{const r=await fetch('https://openlibrary.org/search.json?'+new URLSearchParams({q:addQ,limit:'8',fields:'title,author_name,cover_i,subject,first_publish_year'}));if(!r.ok)throw 0;const j=await r.json();
+addRes=(j.docs||[]).slice(0,8).map(d=>({t:String(d.title||''),a:(d.author_name||[]).slice(0,2).map(String).join(' & '),y:d.first_publish_year?String(d.first_publish_year):'',cv:d.cover_i?'https://covers.openlibrary.org/b/id/'+encodeURIComponent(d.cover_i)+'-M.jpg':'',subj:(d.subject||[]).slice(0,60).map(String).join('; ')}))}
+catch(e){addRes='err'}render()}
+const V=document.getElementById('view'),tot=document.getElementById('tot');
+function render(){tot.innerHTML=`<b>${counts().done}</b><span>of ${all().length} read</span>`;
+V.innerHTML=view==='grahas'?vGrahas():view==='library'?vLib():view==='shelf'?vShelf():vMore();
+document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.v===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+if(openId)sheet()}
+
+function setS(id,s){const r=S.b[id]=S.b[id]||{};r.s=s;if(s==='reading'&&!r.st)r.st=today();if(s==='done'&&!r.e){r.e=today();if(!r.st)r.st=r.e}save()}
+
+const sh=document.getElementById('sheet'),scrim=document.getElementById('scrim');
+function sheet(){const b=all().find(x=>x.id===openId);if(!b){close();return}const p=PM[b.p],r=rec(b.id),s=st(b.id);
+sh.style.setProperty('--c',p.c);
+sh.innerHTML=`<div class="grab"></div><span class="tag"><span class="g" style="color:${p.c}">${G(p.g)}</span>${p.n} · book ${b.k}</span>
+<div class="shd">${cover(b,1)}<div><h2 id="sh-t">${esc(b.t)}</h2><div class="au">${esc(b.a)}</div></div></div>${b.w?`<p class="why2">${esc(b.w)}</p>`:''}
+${b.own?`<label style="margin-top:14px">Graha<select id="mv">${P.map(x=>`<option value="${x.id}"${x.id===b.p?' selected':''}>${x.n} · ${x.sa}</option>`).join('')}</select></label>`:''}
+<div class="seg">${['want','reading','done'].map(k=>`<button data-ss="${k}" aria-pressed="${s===k}">${LBL[k]}</button>`).join('')}</div>
+<label>Your rating</label><div class="rate">${[1,2,3,4,5].map(i=>`<button data-r="${i}" class="g${(r.r||0)>=i?' on':''}" aria-label="${i} star${i>1?'s':''}">${G('★')}</button>`).join('')}</div>
+<div class="two"><label>Started<input type="date" id="d1" value="${esc(r.st||'')}"></label><label>Finished<input type="date" id="d2" value="${esc(r.e||'')}"></label></div>
+<label>Notes and favourite lines<textarea id="nt" placeholder="What stayed with you?">${esc(r.n||'')}</textarea></label>
+<div class="btns" style="margin-top:14px"><button class="btn" id="cl" type="button">Done</button>${b.own?'<button class="btn warn" id="del" type="button">Remove book</button>':''}</div>`;
+sh.classList.add('on');scrim.classList.add('on')}
+function close(){openId=null;sh.classList.remove('on');scrim.classList.remove('on')}
+
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;msg='';try{history.replaceState(null,'','#'+view)}catch(x){location.hash=view}render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==view){view=h;render()}});
+V.addEventListener('click',e=>{const t=e.target;
+const cy=t.closest('[data-cycle]');if(cy){e.stopPropagation();const id=cy.dataset.cycle,n={want:'reading',reading:'done',done:'want'}[st(id)];setS(id,n);render();return}
+const sl=t.closest('[data-sel]');if(sl){S.sel=sl.dataset.sel;filt='all';q='';save();render();return}
+const f=t.closest('[data-f]');if(f){filt=f.dataset.f;render();return}
+const o=t.closest('[data-open]');if(o){openId=o.dataset.open;sheet();return}
+const lf=t.closest('[data-lf]');if(lf){libF=lf.dataset.lf;render();return}
+if(t.id==='sb'){bookSearch();return}
+const rs0=t.closest('[data-res]');if(rs0&&Array.isArray(addRes)){addSel=addRes[+rs0.dataset.res];addT=addSel.t;addA=addSel.a;addPicked=false;autoG();render();document.getElementById('add').scrollIntoView({behavior:'smooth',block:'start'});return}
+const gg=t.closest('[data-g]');if(gg){addG=gg.dataset.g;addPicked=true;document.getElementById('gbox').innerHTML=gchips();return}
+const as=t.closest('[data-as]');if(as){addSt=as.dataset.as;document.querySelectorAll('[data-as]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.as===addSt));return}
+if(t.id==='ac'){addQ='';addRes=null;addSel=null;addT='';addA='';addW='';addG='';addPicked=false;msg='';render();return}
+if(t.id==='slk'){const k=(document.getElementById('lk').value||'').trim();if(!/^gg-[a-f0-9]{32}$/.test(k)){document.getElementById('syl').textContent='That key doesn’t look right — it starts with gg- followed by 32 letters and numbers.';return}
+S.lib=k;S.sy={b:{},p:{}};persist();render();syncNow(true);return}
+if(t.id==='syn'){syncNow(true);return}
+if(t.id==='sunl'){if(t.dataset.arm){S.lib='';S.sy={b:{},p:{}};S.syncAt='';sync.st='off';persist();render()}else{t.dataset.arm=1;t.textContent='Tap again to unlink';}return}
+if(t.id==='cp'){const ta=document.getElementById('bk');const done=()=>{document.getElementById('m2').textContent='Backup copied.'};
+try{navigator.clipboard.writeText(ta.value).then(done,()=>{ta.select();document.execCommand('copy');done()})}catch(x){ta.select();try{document.execCommand('copy');done()}catch(y){}}return}
+if(t.id==='rsb'){const m=document.getElementById('m2');try{const d=JSON.parse(document.getElementById('rs').value);if(!d||typeof d.b!=='object')throw 0;S.b=d.b;S.c=Array.isArray(d.c)?d.c:[];save();msg='';render();document.getElementById('m2').textContent='Backup restored.'}catch(x){m.textContent='That doesn’t look like a Granthalaya backup.'}return}
+if(t.id==='rst'){if(t.dataset.arm){S.b={};save();render();document.getElementById('m2').textContent='Progress cleared.'}else{t.dataset.arm=1;t.textContent='Tap again to clear everything';t.classList.add('warn')}return}
+});
+V.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openId=e.target.dataset.open;sheet()}});
+V.addEventListener('input',e=>{const id=e.target.id;
+if(id==='q'||id==='lq'){if(id==='q')q=e.target.value;else lq=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById(id);n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}return}
+if(id==='sq'){addQ=e.target.value;return}
+if(id==='at'||id==='aa'){if(id==='at')addT=e.target.value;else addA=e.target.value;autoG();document.getElementById('gbox').innerHTML=gchips();return}
+if(id==='aw')addW=e.target.value});
+V.addEventListener('change',e=>{if(e.target.id==='lg'){libG=e.target.value;render()}});
+V.addEventListener('keydown',e=>{if(e.target.id==='sq'&&e.key==='Enter'){e.preventDefault();bookSearch()}});
+V.addEventListener('submit',e=>{if(e.target.id!=='add')return;e.preventDefault();const t=addT.trim();if(!t)return;
+if(!addG){autoG();if(!addG){msg='Pick a graha for this book first.';render();return}}
+const id='own-'+Date.now(),p=addG;S.c.push({id,p,t,a:addA.trim(),w:addW.trim()||reason(),cv:addSel?addSel.cv:'',subj:addSel?addSel.subj.slice(0,400):'',add:today()});
+if(addSt!=='want')setS(id,addSt);save();
+msg='Added “'+t+'” to '+PM[p].n+'.';addQ='';addRes=null;addSel=null;addT='';addA='';addW='';addG='';addPicked=false;addSt='reading';render()});
+sh.addEventListener('click',e=>{const t=e.target;if(!openId)return;const r=S.b[openId]=S.b[openId]||{};
+const ss=t.closest('[data-ss]');if(ss){setS(openId,ss.dataset.ss);render();return}
+const rr=t.closest('[data-r]');if(rr){const v=+rr.dataset.r;r.r=r.r===v?0:v;save();render();return}
+if(t.id==='cl'){close();return}
+if(t.id==='del'){if(t.dataset.arm){S.c=S.c.filter(x=>x.id!==openId);delete S.b[openId];save();close();render()}else{t.dataset.arm=1;t.textContent='Tap again to remove'}}});
+sh.addEventListener('change',e=>{if(!openId)return;const r=S.b[openId]=S.b[openId]||{};
+if(e.target.id==='mv'){const c=S.c.find(x=>x.id===openId);if(c){c.p=e.target.value;save();render()}return}
+if(e.target.id==='d1'){r.st=e.target.value;save()}
+if(e.target.id==='d2'){r.e=e.target.value;if(r.e&&r.s!=='done')r.s='done';save();render()}});
+sh.addEventListener('input',e=>{if(e.target.id==='nt'&&openId){(S.b[openId]=S.b[openId]||{}).n=e.target.value;save()}});
+scrim.addEventListener('click',()=>{close();render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openId){close();render()}});
+
+document.getElementById('sdot').addEventListener('click',()=>syncNow(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow(true)});
+window.addEventListener('online',()=>syncNow(true));
+setInterval(()=>{if(document.visibilityState==='visible')syncNow(true)},120000);
+document.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&e.target.closest('.cv'))e.target.remove()},true);
+render();paintSync();syncNow(true);
+try{if('serviceWorker' in navigator&&!/claude|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
